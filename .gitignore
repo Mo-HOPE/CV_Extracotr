@@ -221,3 +221,76 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local project memory
+AGENTS.md
+
+# Local credentials and deployment overrides. Templates must contain placeholders only.
+.env.*
+!.env.example
+.envrc.*
+.secrets/
+secrets/
+secrets.*
+credentials/
+credentials.*
+service-account*.json
+service_account*.json
+client_secret*.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.local.toml
+*.local.yaml
+*.local.yml
+*.local.json
+.aws/
+.ssh/
+.netrc
+_netrc
+
+# Private inputs, work files, extracted text, JSON results and diagnostic material.
+/data/
+/private/
+/cvs/
+/resumes/
+/uploads/
+/input/
+/output/
+/outputs/
+/results/
+/reports/
+/logs/
+/tmp/
+/tests/fixtures/private/
+*.pdf
+*.doc
+*.docx
+*.rtf
+*.odt
+*.png
+*.jpg
+*.jpeg
+*.tif
+*.tiff
+*.webp
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite*-wal
+*.sqlite*-shm
+
+# Downloaded weights, model caches and compiled inference artifacts.
+/models/*
+!/models/.gitkeep
+*.gguf
+*.safetensors
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.engine
+*.bin
+.huggingface/
