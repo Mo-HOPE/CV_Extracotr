@@ -11,6 +11,12 @@ requires-python = ">=3.12"
 license = { file = "LICENSE" }
 dependencies = []
 
+[project.optional-dependencies]
+inference = ["llama-cpp-python>=0.3.38,<0.4", "psutil>=6,<8"]
+
+[project.scripts]
+cv-extractor = "cv_extractor.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["cv_extractor*"]

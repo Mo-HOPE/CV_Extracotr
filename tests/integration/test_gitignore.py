@@ -16,6 +16,7 @@ class GitIgnoreTests(unittest.TestCase):
         """Check which sample paths Git ignores, including already tracked paths."""
         private = {
             "AGENTS.md",
+            "docs/model.md",
             ".env",
             ".env.production",
             "secrets/api-token",
@@ -30,6 +31,11 @@ class GitIgnoreTests(unittest.TestCase):
             "logs/request.json",
             "models/checkpoint/config.json",
             "checkpoint.gguf",
+            "cache/download.gguf.part",
+            "sample.cv.txt",
+            "sample.cv.json",
+            "q8.eval.json",
+            "benchmarks/results/report.json",
         }
         public = {
             ".env.example",

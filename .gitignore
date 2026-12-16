@@ -222,8 +222,9 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Local project memory
+# Local project memory and draft documentation
 AGENTS.md
+/docs/
 
 # Local credentials and deployment overrides. Templates must contain placeholders only.
 .env.*
@@ -286,6 +287,12 @@ _netrc
 /models/*
 !/models/.gitkeep
 *.gguf
+*.gguf.part
+*.cv.txt
+*.cv.json
+*.eval.json
+/.hf_home/
+/benchmarks/results/
 *.safetensors
 *.onnx
 *.pt
