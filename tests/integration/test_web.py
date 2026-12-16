@@ -22,6 +22,9 @@ class WebsiteTests(unittest.TestCase):
         self.directory = Path(self.enterContext(TemporaryDirectory()))
         self.gpu = self.enterContext(patch("cv_extractor.web.gpu_available", return_value=True))
         self.load = self.enterContext(patch("cv_extractor.model.session.load_model"))
+        self.prepare = self.enterContext(patch("cv_extractor.model.session.PromptPrefix.prepare"))
+        self.prefix = self.prepare.return_value
+        self.prefix.tokens = (1, 2, 3)
         self.clear = self.enterContext(patch("cv_extractor.model.session.clear_context"))
         self.infer = self.enterContext(patch("cv_extractor.model.session.parse_resume"))
         self.infer.return_value = {"full_name": "Robin Sample", "email": "robin@example.org"}
@@ -76,7 +79,7 @@ class WebsiteTests(unittest.TestCase):
     def test_preload_and_reuse(self) -> None:
         """Keep one runtime through a refresh, duplicate preload and two different CVs."""
         self.assertIsNone(self.client.get("/api/model").get_json()["device"])
-        self.assertEqual(self.preload().get_json(), {"device": "gpu"})
+        self.assertEqual(self.preload().get_json(), {"device": "gpu", "cached_tokens": 3})
         self.assertIn(b'value="gpu" checked', self.client.get("/").data)
         self.assertEqual(self.preload().status_code, 200)
         self.infer.assert_not_called()
@@ -84,11 +87,33 @@ class WebsiteTests(unittest.TestCase):
             self.assertEqual(self.upload(content, device="gpu").status_code, 200)
             self.infer.assert_called_with(self.load.return_value.__enter__.return_value, content.decode())
         self.load.assert_called_once_with(CHECKPOINTS["q8"], self.directory, "gpu")
+        self.prepare.assert_called_once_with(self.load.return_value.__enter__.return_value)
+        self.assertEqual(self.prefix.restore.call_count, 2)
         self.assertEqual(self.clear.call_count, 2)
         self.load.return_value.__exit__.assert_not_called()
         self.client.delete("/api/model", headers={"X-CV-Device": "gpu"})
         self.load.return_value.__exit__.assert_called_once()
-        self.assertIsNone(self.client.get("/api/model").get_json()["device"])
+        self.assertEqual(self.client.get("/api/model").get_json(), {"device": None, "cached_tokens": 0})
+
+    def test_cache_failure_fallback(self) -> None:
+        """Disable an incomplete snapshot and preserve successful results on later calls."""
+        self.prefix.restore.side_effect = RuntimeError("incomplete restore")
+        self.assertEqual(self.upload(b"First CV").status_code, 200)
+        self.assertEqual(self.clear.call_count, 2)
+        self.assertEqual(self.client.get("/api/model").get_json()["cached_tokens"], 0)
+        self.assertEqual(self.upload(b"Second CV").status_code, 200)
+        self.prefix.restore.assert_called_once()
+        self.assertEqual(self.clear.call_count, 3)
+        self.prepare.assert_called_once()
+
+    def test_unavailable_cache(self) -> None:
+        """Retain verified inference if the runtime cannot capture sequence state."""
+        self.prepare.side_effect = ImportError("missing cache API")
+        self.assertEqual(self.preload().get_json(), {"device": "gpu", "cached_tokens": 0})
+        self.clear.assert_called_once()
+        self.assertEqual(self.upload(b"Sample CV", device="gpu").status_code, 200)
+        self.prefix.restore.assert_not_called()
+        self.assertEqual(self.clear.call_count, 2)
 
     def test_switch_and_failed_reload(self) -> None:
         """Release the previous device first and leave failed switches recoverable."""
@@ -101,6 +126,7 @@ class WebsiteTests(unittest.TestCase):
         first.__exit__.assert_called_once()
         self.assertIsNone(self.client.get("/api/model").get_json()["device"])
         self.assertEqual(self.preload().get_json()["device"], "gpu")
+        self.assertEqual(self.prepare.call_count, 2)
         stale = self.client.delete("/api/model", headers={"X-CV-Device": "cpu"})
         self.assertEqual(stale.get_json()["device"], "gpu")
         second.__exit__.assert_not_called()
@@ -184,6 +210,7 @@ class WebsiteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 500)
         self.assertNotIn(b"private CV contents", response.data)
         self.clear.assert_called_once()
+        self.prefix.restore.assert_called_once()
         self.infer.side_effect = None
         self.assertEqual(self.upload(b"Robin Sample").status_code, 200)
 

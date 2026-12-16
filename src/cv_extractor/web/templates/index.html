@@ -79,8 +79,11 @@
               {% endfor %}
             </div>
             {% if not gpu %}<p class="hint">GPU offload is unavailable on this setup.</p>{% endif %}
-            <div class="model-row" data-loaded="{{ loaded or '' }}">
-              <span id="model-status" role="status">Model not loaded</span>
+            <div class="model-row" data-loaded="{{ loaded or '' }}" data-tokens="{{ cached_tokens }}">
+              <div role="status">
+                <span id="model-status">Model not loaded</span>
+                <p id="cache-status" class="hint" hidden></p>
+              </div>
               <button id="model-action" class="outline" type="button">Load model</button>
             </div>
           </fieldset>
@@ -124,7 +127,7 @@
     <ol>
       <li>Choose one text-based PDF, DOCX or TXT file, or try the built-in sample.</li>
       <li>Select CPU or GPU. Click <b>Load model</b> to prepare Qwen before extraction, or let the first extraction load it.</li>
-      <li>Click <b>Extract fields</b>. Subsequent CVs reuse the loaded model. It stays in memory until you unload it, load on another device, or stop the server.</li>
+      <li>Click <b>Extract fields</b>. The model reuses the shared instructions and clears each CV’s context after extraction. Unloading, switching devices or stopping the server releases the model and its cache.</li>
       <li>Check the fields against the original CV. Switch to JSON to see the full record, including document details and warnings.</li>
       <li>Copy or download the JSON to keep it. Removing the file or refreshing this page clears the displayed result.</li>
     </ol>

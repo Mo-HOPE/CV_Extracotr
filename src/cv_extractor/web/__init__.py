@@ -48,7 +48,7 @@ def create_app(checkpoint: Checkpoint, model_dir: Path, device: Device = "cpu") 
         """Display the selected model and the available local processing options."""
         return render_template(
             "index.html", gpu=gpu, device=session.device or (device if gpu else "cpu"),
-            loaded=session.device, quant=checkpoint.quantization,
+            loaded=session.device, cached_tokens=session.cached_tokens, quant=checkpoint.quantization,
             max_bytes=MAX_FILE_BYTES, runtime=runtime,
             installed=(model_dir / checkpoint.filename).is_file(),
         )
@@ -94,8 +94,8 @@ def create_app(checkpoint: Checkpoint, model_dir: Path, device: Device = "cpu") 
 
     @app.get("/api/model")
     def status() -> tuple[Response, int]:
-        """Report the currently loaded device without opening the model."""
-        return jsonify(device=session.device), 200
+        """Report the loaded device and shared prompt size without opening the model."""
+        return jsonify(device=session.device, cached_tokens=session.cached_tokens), 200
 
     @app.post("/api/model")
     @exclusive

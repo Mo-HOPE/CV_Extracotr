@@ -9,6 +9,7 @@ const picker = el("picker");
 const modelRow = document.querySelector(".model-row");
 const modelAction = el("model-action");
 let loaded = modelRow.dataset.loaded || null;
+let cachedTokens = Number(modelRow.dataset.tokens);
 const sampleText = [
   "Robin Sample", "robin@example.org", "Skills: Python, SQL", "Experience",
   "Data Engineer | Example Labs | 2023 - Present", "Analyst | Example Works | 2020 - 2022"
@@ -162,6 +163,9 @@ function showModel() {
   el("model-status").textContent = loaded
     ? loaded.toUpperCase() + (ready ? " ready" : " loaded")
     : "Model not loaded";
+  el("cache-status").hidden = !loaded;
+  el("cache-status").textContent = cachedTokens
+    ? cachedTokens + " prompt tokens cached" : "Prompt cache inactive";
   modelAction.textContent = ready ? "Unload" : loaded ? "Load on " + selectedDevice().toUpperCase() : "Load model";
 }
 
@@ -174,6 +178,7 @@ async function syncModel() {
     const data = await response.json();
     if (busy) return;
     loaded = data.device;
+    cachedTokens = data.cached_tokens;
     showModel();
   } catch {
     // Keep the last confirmed state if the server is briefly unreachable.
@@ -196,6 +201,7 @@ async function toggleModel() {
   error("");
   modelRow.classList.remove("ready");
   modelRow.classList.add("loading");
+  el("cache-status").hidden = true;
   el("model-status").textContent = (release ? "Releasing " : "Loading on ") + device.toUpperCase();
   modelAction.textContent = release ? "Unloading…" : "Loading…";
   try {
@@ -205,6 +211,7 @@ async function toggleModel() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "The model could not be prepared.");
     loaded = data.device;
+    cachedTokens = data.cached_tokens;
   } catch (err) {
     error(err instanceof TypeError || err instanceof SyntaxError
       ? "Check that the local server is running and try again." : err.message);

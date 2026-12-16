@@ -69,6 +69,7 @@ legend {font-size: 14px; font-weight: 600; margin-bottom: 11px}
 .devices :enabled:not(:checked) + span:hover {background: #f7f9fd}
 .hint {font-size: 12px; margin-top: 8px}
 .model-row {display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px}
+#cache-status {margin-top: 2px; font-size: 12px}
 #model-status {display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted)}
 #model-status::before {content: ""; width: 7px; height: 7px; border-radius: 50%; background: #a1afc3}
 .model-row.ready #model-status {color: #187557}
