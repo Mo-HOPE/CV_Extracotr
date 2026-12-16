@@ -9,11 +9,15 @@ description = "Local extraction of structured information from CVs"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { file = "LICENSE" }
-dependencies = ["pydantic>=2.12,<3"]
+dependencies = [
+    "pydantic>=2.12,<3",
+    "pdfplumber>=0.11.11,<0.12",
+    "python-docx>=1.2,<2",
+]
 
 [project.optional-dependencies]
 inference = ["llama-cpp-python>=0.3.38,<0.4", "psutil>=6,<8"]
-test = ["jsonschema>=4.20,<5"]
+test = ["jsonschema>=4.20,<5", "reportlab>=4.2,<5"]
 
 [project.scripts]
 cv-extractor = "cv_extractor.cli:main"

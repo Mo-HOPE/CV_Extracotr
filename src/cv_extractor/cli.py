@@ -7,14 +7,13 @@ from http.client import HTTPException
 from pathlib import Path
 from time import perf_counter
 
+from cv_extractor.documents import read_document
 from cv_extractor.gpu.backend import gpu_available
-from cv_extractor.model.checkpoints import CHECKPOINTS, MODEL_NAME, download
+from cv_extractor.model.checkpoints import CHECKPOINTS, download
 from cv_extractor.model.evaluation import evaluate
-from cv_extractor.model.mapper import map_qwen_output
-from cv_extractor.model.runtime import InvalidOutput, TruncatedOutput, load_model, parse_resume
-from cv_extractor.schemas import (
-    DocumentAnalysis, ExtractionMetadata, ExtractionResult, ExtractionWarning, export_schema,
-)
+from cv_extractor.model.runtime import load_model
+from cv_extractor.schemas import export_schema
+from cv_extractor.services.extraction import extract, infer
 
 
 def _print_json(value: object) -> None:
@@ -32,7 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     schema.add_argument("--output", type=Path, help="Write UTF-8 JSON to this file instead of stdout.")
     for command, help_text in (
         ("download", "Fetch and verify a checkpoint from Hugging Face."),
-        ("run", "Parse a UTF-8 text file and print a versioned extraction result."),
+        ("run", "Parse a PDF, DOCX or TXT CV and print a versioned extraction result."),
         ("evaluate", "Measure synthetic English, Arabic and mixed-language cases."),
     ):
         sub = commands.add_parser(command, help=help_text)
@@ -41,7 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
         if command != "download":
             sub.add_argument("--device", choices=("cpu", "gpu"), default="cpu", help="Default: cpu")
         if command == "run":
-            sub.add_argument("file", type=Path, help="Local UTF-8 plain text CV")
+            sub.add_argument("file", type=Path, help="Local PDF, DOCX or TXT CV")
             mode = sub.add_mutually_exclusive_group()
             mode.add_argument("--raw", action="store_true", help="Print the original Qwen JSON.")
             mode.add_argument(
@@ -51,44 +50,22 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def run_file(args: argparse.Namespace) -> int:
-    """Parse a local text file, returning a nonzero status if extraction fails."""
+    """Read a local CV and run inference only when native text is available."""
     started = perf_counter()
     checkpoint = CHECKPOINTS[args.quant]
-    text = args.file.read_text(encoding="utf-8-sig")
-    if not text.strip():
-        raise ValueError("CV text is empty.")
-    document = DocumentAnalysis(
-        file_type="txt", file_size_bytes=args.file.stat().st_size, word_count=len(text.split()),
-        is_scanned=False, ocr_used=False,
+    document = read_document(args.file)
+    if args.raw:
+        for warning in document.warnings:
+            print(f"{warning.code}: {warning.message}", file=sys.stderr)
+        if not document.text:
+            return 1
+        _print_json(infer(document.text, checkpoint, args.model_dir, args.device))
+        return 0
+    result = extract(
+        document, checkpoint, args.device,
+        predict=lambda text: infer(text, checkpoint, args.model_dir, args.device),
+        started=started, include_evidence=args.include_evidence,
     )
-    try:
-        with load_model(checkpoint, args.model_dir, args.device) as model:
-            raw = parse_resume(model, text)
-    except InvalidOutput as exc:
-        if args.raw:
-            raise
-        result = ExtractionResult(
-            document_analysis=document,
-            metadata=ExtractionMetadata(
-                status="failed",
-                model=MODEL_NAME,
-                warnings=[ExtractionWarning(
-                    code="MODEL_OUTPUT_TRUNCATED" if isinstance(exc, TruncatedOutput)
-                    else "INVALID_MODEL_OUTPUT",
-                    message=str(exc),
-                )],
-            ),
-        )
-    else:
-        if args.raw:
-            _print_json(raw)
-            return 0
-        result = map_qwen_output(
-            raw, include_evidence=args.include_evidence, document=document, source_text=text
-        )
-    result.metadata.quantization = checkpoint.quantization
-    result.metadata.device = args.device
-    result.metadata.processing_time_ms = round((perf_counter() - started) * 1000)
     _print_json(result.model_dump(mode="json"))
     return int(result.metadata.status == "failed")
 
