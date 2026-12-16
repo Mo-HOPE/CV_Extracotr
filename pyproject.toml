@@ -17,10 +17,14 @@ dependencies = [
 
 [project.optional-dependencies]
 inference = ["llama-cpp-python>=0.3.38,<0.4", "psutil>=6,<8"]
-test = ["jsonschema>=4.20,<5", "reportlab>=4.2,<5"]
+web = ["flask>=3.1,<4", "waitress>=3,<4"]
+test = ["jsonschema>=4.20,<5", "reportlab>=4.2,<5", "flask>=3.1,<4", "waitress>=3,<4"]
 
 [project.scripts]
 cv-extractor = "cv_extractor.cli:main"
+
+[tool.setuptools.package-data]
+"cv_extractor.web" = ["templates/*.html", "static/*.css", "static/*.js", "static/*.svg"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

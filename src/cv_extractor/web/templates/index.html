@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CV Extractor · Workspace</title>
+  <link rel="icon" href="/static/mark.svg">
+  <link rel="stylesheet" href="/static/workspace.css">
+  <script defer src="/static/workspace.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.65 2.65 0 1 1 4.2 2.15Q12 12 12 13.4M12 16.7v.1"/></symbol>
+    <symbol id="file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="fields" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 10h18M10 10v10"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M3.5 6H4M3.5 12H4M3.5 18H4"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="M8 4H7a2 2 0 0 0-2 2v4l-2 2 2 2v4a2 2 0 0 0 2 2h1M16 4h1a2 2 0 0 1 2 2v4l2 2-2 2v4a2 2 0 0 1-2 2h-1"/></symbol>
+    <symbol id="cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/><rect x="9" y="9" width="6" height="6" rx="1"/></symbol>
+    <symbol id="gpu" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="13" rx="2"/><circle cx="10" cy="11.5" r="3.5"/><path d="M16 9h1.5M16 12h1.5M7 18v2h8v-2"/></symbol>
+    <symbol id="scan" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M2 12h20M8 8h8m-8 8h6"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5zM8.6 12l2.2 2.2 4.6-4.6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M14 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m5-5-5 5-5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+  </svg>
+  {% macro icon(name) -%}<svg class="icon" aria-hidden="true"><use href="#{{name}}"/></svg>{%- endmacro %}
+  <header>
+    <div class="wrap bar">
+      <div class="brand"><img src="/static/mark.svg" alt="" width="36" height="36">CV Extractor</div>
+      <div class="tools">
+        <span class="local"><i></i>Local mode</span>
+        <button id="guide">{{icon('help')}}How it works</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div><h1>Extraction workspace</h1>
+        <p>Turn a CV into structured data you can review and export.</p>
+      </div>
+      <button class="outline" id="sample">{{icon('file')}}Try a sample CV</button>
+    </div>
+    {% if not runtime or not installed %}
+    <div class="notice" role="alert">
+      {% if not runtime %}Install the local inference runtime with <code>python -m pip install -e ".[inference]"</code> and restart the website.
+      {% else %}Model weights are missing. Run <code>python -m cv_extractor download --quant {{quant[:2]|lower}}</code> in the project folder before extracting.{% endif %}
+    </div>
+    {% endif %}
+    <div class="workspace">
+      <section class="card source" aria-labelledby="source-heading">
+        <div class="card-head"><h2 id="source-heading">{{icon('file')}}Source document</h2></div>
+        <div class="controls">
+          <input type="file" id="picker" accept=".pdf,.docx,.txt" data-limit="{{max_bytes}}" hidden>
+          <div id="drop">
+            <div id="choose">
+              <img class="upload-art" src="/static/upload.svg" alt="">
+              <h3>Drop your CV here</h3>
+              <p>PDF, DOCX or TXT <span>·</span> Up to 20 MB</p>
+              <button class="outline" id="browse">{{icon('upload')}}Browse files</button>
+            </div>
+            <div id="chosen" hidden>
+              <img class="upload-art" src="/static/upload.svg" alt="">
+              <h3 id="filename" dir="auto"></h3>
+              <p id="filesize"></p>
+              <button class="outline" id="replace">Change file</button>
+              <button id="remove" aria-label="Remove CV">{{icon('close')}}</button>
+            </div>
+          </div>
+          <p class="notice" id="error" role="alert" hidden></p>
+          <fieldset>
+            <legend>Processing device</legend>
+            <div class="devices">
+              {% for option in ['cpu','gpu'] %}
+                <label>
+                  <input type="radio" name="device" value="{{option}}" {% if option == device %}checked{% endif %} {% if option == 'gpu' and not gpu %}disabled{% endif %}>
+                  <span>{{icon(option)}}{{option|upper}}</span>
+                </label>
+              {% endfor %}
+            </div>
+            {% if not gpu %}<p class="hint">GPU offload is unavailable on this setup.</p>{% endif %}
+            <div class="model-row" data-loaded="{{ loaded or '' }}">
+              <span id="model-status" role="status">Model not loaded</span>
+              <button id="model-action" class="outline" type="button">Load model</button>
+            </div>
+          </fieldset>
+          <button class="primary" id="extract">{{icon('scan')}}<span>Extract fields</span></button>
+        </div>
+      </section>
+      <section class="card output" aria-labelledby="result-heading">
+        <div class="card-head">
+          <h2 id="result-heading">{{icon('fields')}}Extracted data</h2>
+          <div class="switch" role="group" aria-label="Result format">
+            <button id="structured" aria-pressed="true">{{icon('list')}}Fields</button>
+            <button id="json" aria-pressed="false">{{icon('code')}}JSON</button>
+          </div>
+        </div>
+        <div id="placeholder" role="status">
+          <img src="/static/result.svg" alt="">
+          <div class="spinner" hidden></div>
+          <h3 id="state">No data yet</h3>
+          <p id="description">Upload a CV and select <b>Extract fields</b> to see the results here.</p>
+        </div>
+        <div id="results" hidden>
+          <div class="actions">
+            <span id="summary" role="status"></span>
+            <button id="copy-json" title="Copy JSON" aria-label="Copy JSON">{{icon('copy')}}</button>
+            <button id="save" class="outline">{{icon('download')}}Download JSON</button>
+          </div>
+          <div class="notice" id="warnings" hidden></div>
+          <div id="data" tabindex="0" aria-label="Extracted fields"></div>
+          <pre id="raw" tabindex="0" hidden></pre>
+        </div>
+      </section>
+    </div>
+    <footer>
+      <span>{{icon('shield')}}Your files stay on this device.</span>
+      <span>{{icon('cpu')}}Qwen2.5-0.5B <span class="quant">{{quant}}</span></span>
+    </footer>
+  </main>
+  <dialog aria-labelledby="guide-title">
+    <form method="dialog"><button aria-label="Close guide">{{icon('close')}}</button></form>
+    <h2 id="guide-title">How it works</h2>
+    <ol>
+      <li>Choose one text-based PDF, DOCX or TXT file, or try the built-in sample.</li>
+      <li>Select CPU or GPU. Click <b>Load model</b> to prepare Qwen before extraction, or let the first extraction load it.</li>
+      <li>Click <b>Extract fields</b>. Subsequent CVs reuse the loaded model. It stays in memory until you unload it, load on another device, or stop the server.</li>
+      <li>Check the fields against the original CV. Switch to JSON to see the full record, including document details and warnings.</li>
+      <li>Copy or download the JSON to keep it. Removing the file or refreshing this page clears the displayed result.</li>
+    </ol>
+    <p>Image-only pages require OCR, which is not available yet. Uploads are processed in memory on this computer.</p>
+  </dialog>
+</body>
+</html>

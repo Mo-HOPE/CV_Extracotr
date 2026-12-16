@@ -46,6 +46,18 @@ def load_model(checkpoint: Checkpoint, directory: Path, device: Device) -> Itera
         yield model
 
 
+def clear_context(model: "Llama") -> None:
+    """Discard prior input tokens and native attention memory while retaining weights."""
+    from llama_cpp import llama_get_memory, llama_memory_clear
+
+    model.reset()
+    model.input_ids.fill(0)
+    # The high-level reset only resets token counters for this transformer.
+    memory = llama_get_memory(model.ctx)
+    if memory is not None:
+        llama_memory_clear(memory, True)
+
+
 def parse_resume(model: "Llama", text: str) -> dict[str, Any]:
     """Convert nonempty CV text to the model's raw JSON object without logging it."""
     if not text.strip():

@@ -31,6 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     schema.add_argument("--output", type=Path, help="Write UTF-8 JSON to this file instead of stdout.")
     for command, help_text in (
         ("download", "Fetch and verify a checkpoint from Hugging Face."),
+        ("web", "Start the local CV extraction website."),
         ("run", "Parse a PDF, DOCX or TXT CV and print a versioned extraction result."),
         ("evaluate", "Measure synthetic English, Arabic and mixed-language cases."),
     ):
@@ -39,6 +40,8 @@ def build_parser() -> argparse.ArgumentParser:
         sub.add_argument("--model-dir", type=Path, default=Path("models"), help="Default: ./models")
         if command != "download":
             sub.add_argument("--device", choices=("cpu", "gpu"), default="cpu", help="Default: cpu")
+        if command == "web":
+            sub.add_argument("--port", type=int, default=8000, help="Local HTTP port (default 8000)")
         if command == "run":
             sub.add_argument("file", type=Path, help="Local PDF, DOCX or TXT CV")
             mode = sub.add_mutually_exclusive_group()
@@ -85,6 +88,13 @@ def execute(args: argparse.Namespace) -> int:
     if args.command == "run":
         return run_file(args)
     checkpoint = CHECKPOINTS[args.quant]
+    if args.command == "web":
+        try:
+            from cv_extractor.web import serve
+        except ImportError as exc:
+            raise RuntimeError('Install the website with python -m pip install -e ".[web]"') from exc
+        serve(checkpoint, args.model_dir, args.device, args.port)
+        return 0
     if args.command == "download":
         print(f"Checking {checkpoint.filename} ({checkpoint.size / 1e6:.1f} MB)...", file=sys.stderr)
         print(f"Verified {download(checkpoint, args.model_dir)}")
