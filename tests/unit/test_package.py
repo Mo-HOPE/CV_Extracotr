@@ -15,7 +15,7 @@ class PackageTests(unittest.TestCase):
                 sys.executable,
                 "-I",
                 "-c",
-                "from cv_extractor import documents, gpu, model, schemas, services, validation",
+                "from cv_extractor import documents, gpu, model, normalization, schemas, services, validation",
             ],
             capture_output=True,
             text=True,

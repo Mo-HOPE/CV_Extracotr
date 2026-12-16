@@ -7,6 +7,7 @@ from tempfile import NamedTemporaryFile
 from urllib.request import urlopen
 
 REPOSITORY = "thrinath25/qwen2.5-0.5b-resume-parser"
+MODEL_NAME = REPOSITORY.rsplit("/", 1)[-1]
 REVISION = "636904639e46ebe861248e6320278be700932615"
 
 
@@ -17,6 +18,11 @@ class Checkpoint:
     filename: str
     size: int
     sha256: str
+
+    @property
+    def quantization(self) -> str:
+        """Return the GGUF quantization identifier from the pinned filename."""
+        return self.filename.rsplit(".", 2)[-2]
 
     def verify(self, path: Path) -> None:
         """Raise ValueError if the local file differs from the published weights."""

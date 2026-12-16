@@ -17,6 +17,10 @@ class InvalidOutput(ValueError):
     """Indicate incomplete or invalid model JSON without exposing the CV text."""
 
 
+class TruncatedOutput(InvalidOutput):
+    """Indicate that the generation limit interrupted the response."""
+
+
 @contextmanager
 def load_model(checkpoint: Checkpoint, directory: Path, device: Device) -> Iterator["Llama"]:
     """Open verified weights on the requested device and release them on exit."""
@@ -54,6 +58,8 @@ def parse_resume(model: "Llama", text: str) -> dict[str, Any]:
         response_format={"type": "json_object"},
     )
     choice = response["choices"][0]
+    if choice["finish_reason"] == "length":
+        raise TruncatedOutput("The model reached its response length limit.")
     if choice["finish_reason"] != "stop":
         raise InvalidOutput("Incomplete model response. Check the input and context length.")
     try:

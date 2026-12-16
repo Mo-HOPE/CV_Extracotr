@@ -12,6 +12,8 @@ from unittest.mock import Mock, patch
 from cv_extractor.cli import main
 from cv_extractor.model.checkpoints import CHECKPOINTS
 from cv_extractor.model.evaluation import CASES, check_fields
+from cv_extractor.model.runtime import TruncatedOutput
+from cv_extractor.schemas import ExtractionResult, export_schema
 
 
 class CommandTests(unittest.TestCase):
@@ -53,8 +55,52 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(main(["run", str(path), "--device", "gpu"]), 0)
             load.assert_called_once_with(CHECKPOINTS["q8"], Path("models"), "gpu")
             parse.assert_called_once_with("runtime", "نور مثال")
-        self.assertEqual(json.loads(self.out.getvalue()), {"full_name": "نور مثال"})
+        result = ExtractionResult.model_validate_json(self.out.getvalue())
+        self.assertEqual(result.extracted_data.personal_info.full_name, "نور مثال")
+        self.assertEqual(result.document_analysis.file_size_bytes, path.stat().st_size)
+        self.assertEqual(result.document_analysis.word_count, 2)
+        self.assertEqual(result.metadata.device, "gpu")
+        self.assertEqual(result.metadata.quantization, "Q8_0")
+        self.assertIsNotNone(result.metadata.processing_time_ms)
+        self.assertNotIn("evidence", json.loads(self.out.getvalue()))
         self.assertEqual(self.err.getvalue(), "")
+        self.fetch.assert_not_called()
+
+    def test_raw_mode(self) -> None:
+        """Preserve access to the raw model object for debugging and evaluation."""
+        path = Path(self.directory) / "sample.cv.txt"
+        path.write_text("Robin Sample", encoding="utf-8")
+        raw = {"full_name": "Robin Sample"}
+        with (
+            patch("cv_extractor.cli.load_model", return_value=nullcontext("model")),
+            patch("cv_extractor.cli.parse_resume", return_value=raw),
+        ):
+            self.assertEqual(main(["run", str(path), "--raw"]), 0)
+        self.assertEqual(json.loads(self.out.getvalue()), raw)
+
+    def test_incomplete_result(self) -> None:
+        """Report truncation as a failed response and a failing process exit code."""
+        path = Path(self.directory) / "sample.cv.txt"
+        path.write_text("Robin Sample", encoding="utf-8")
+        with (
+            patch("cv_extractor.cli.load_model", return_value=nullcontext("model")),
+            patch("cv_extractor.cli.parse_resume", side_effect=TruncatedOutput("Length limit.")),
+        ):
+            self.assertEqual(main(["run", str(path)]), 1)
+        result = ExtractionResult.model_validate_json(self.out.getvalue())
+        self.assertEqual(result.metadata.status, "failed")
+        self.assertEqual(result.metadata.warnings[0].code, "MODEL_OUTPUT_TRUNCATED")
+        self.assertNotIn("Robin Sample", self.out.getvalue() + self.err.getvalue())
+
+    def test_schema_export(self) -> None:
+        """Export identical machine-readable schemas to stdout or a file without inference."""
+        path = Path(self.directory) / "result.schema.json"
+        with patch("cv_extractor.cli.load_model") as load:
+            self.assertEqual(main(["schema", "--output", str(path)]), 0)
+            self.assertEqual(main(["schema"]), 0)
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), export_schema())
+        self.assertEqual(json.loads(self.out.getvalue()), export_schema())
+        load.assert_not_called()
         self.fetch.assert_not_called()
 
     def test_evaluation_includes_failures(self) -> None:
